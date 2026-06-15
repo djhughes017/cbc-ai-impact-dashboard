@@ -1,0 +1,3883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CBC AI Impact Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --navy:#0d2c4d; --gold:#f2a900; --bg:#f4f6f9; --card:#ffffff; --border:#dde3ec;
+    --neg:#d94f4f; --transform:#e08e1f; --positive:#3f9c5e; --mixed:#5b7fbf; --stable:#7d8b9c;
+    --text:#1f2937; --muted:#6b7280;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin:0; background:var(--bg); color:var(--text); }
+  header { background: var(--navy); color:#fff; padding: 22px 28px; }
+  header h1 { margin:0; font-size: 1.5rem; }
+  header p { margin: 6px 0 0; color: #cfe0f5; font-size: 0.92rem; max-width: 900px; }
+  .container { padding: 20px 28px 60px; max-width: 1400px; margin: 0 auto; }
+
+  .stats-row { display:flex; gap:14px; flex-wrap:wrap; margin: 18px 0; }
+  .stat-card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px 18px; flex:1; min-width:140px; }
+  .stat-card .num { font-size:1.6rem; font-weight:700; color:var(--navy); }
+  .stat-card .lbl { font-size:0.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+
+  .charts-row { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:20px; }
+  .chart-card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px; flex:1; min-width:320px; }
+  .chart-card h3 { margin:0 0 10px; font-size:0.95rem; color:var(--navy); }
+  .chart-card canvas { max-height: 260px; }
+
+  .panel { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; margin-bottom:20px; }
+  .panel h2 { margin-top:0; font-size:1.1rem; color:var(--navy); border-bottom:2px solid var(--gold); padding-bottom:8px; }
+
+  .filters { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px; align-items:center; }
+  .filters label { font-size:0.8rem; color:var(--muted); display:block; margin-bottom:3px; }
+  .filters select, .filters input { padding:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:0.85rem; }
+  .filters .field { display:flex; flex-direction:column; }
+
+  table { width:100%; border-collapse: collapse; font-size: 0.85rem; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align:left; vertical-align:top; }
+  th { cursor:pointer; background:#eef2f7; position:sticky; top:0; user-select:none; white-space:nowrap; }
+  th:hover { background:#e3eaf3; }
+  th .arrow { color:var(--gold); }
+  tbody tr:hover { background:#f7faff; cursor:pointer; }
+  .table-wrap { max-height: 640px; overflow:auto; border:1px solid var(--border); border-radius:8px; }
+
+  .pill { display:inline-block; padding:2px 9px; border-radius:999px; font-size:0.74rem; font-weight:600; color:#fff; white-space:nowrap; }
+  .pill.Negative { background:var(--neg); }
+  .pill.Transform { background:var(--transform); }
+  .pill.Positive { background:var(--positive); }
+  .pill.Mixed { background:var(--mixed); }
+  .pill.Stable { background:var(--stable); }
+
+  .lvl { display:inline-block; min-width:64px; text-align:center; padding:2px 8px; border-radius:5px; font-size:0.76rem; font-weight:600; color:#fff; }
+  .lvl.Minimal { background:#9bd0a6; color:#1a3d22; }
+  .lvl.Low { background:#7fc28b; color:#1a3d22; }
+  .lvl.Moderate { background:#f2c14e; color:#4a3500; }
+  .lvl.High { background:#ed8b4c; color:#fff; }
+  .lvl.Very-High { background:#d94f4f; color:#fff; }
+
+  .detail-row td { background:#f9fbfd; padding: 14px 18px; }
+  .detail-grid { display:flex; gap:24px; flex-wrap:wrap; }
+  .detail-grid .occ { flex:1; min-width:260px; background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px 12px; }
+  .detail-grid .occ h4 { margin:0 0 4px; font-size:0.85rem; color:var(--navy); }
+  .detail-grid .occ .meta { font-size:0.76rem; color:var(--muted); margin-bottom:4px; }
+  .detail-grid .narrative { flex:2; min-width:300px; }
+  .detail-grid .narrative h4 { margin:0 0 6px; font-size:0.85rem; color:var(--navy); }
+  .detail-grid .narrative p { font-size:0.85rem; line-height:1.5; margin:0 0 10px; }
+  .impact-bars { display:flex; gap:14px; }
+  .impact-bars div { font-size:0.78rem; }
+
+  .watchlist-item, .opp-item { border-left: 4px solid var(--neg); background:#fff; border-radius:6px; padding:10px 14px; margin-bottom:8px; }
+  .opp-item { border-left-color: var(--positive); }
+  .watchlist-item h4, .opp-item h4 { margin:0 0 4px; font-size:0.9rem; color:var(--navy); }
+  .watchlist-item p, .opp-item p { margin:0; font-size:0.83rem; color:var(--text); line-height:1.5; }
+  .watchlist-item .tags { font-size:0.76rem; color:var(--muted); margin-bottom:4px; }
+
+  .legend-note { font-size:0.78rem; color:var(--muted); margin-top:8px; }
+  footer { text-align:center; color:var(--muted); font-size:0.78rem; padding: 16px; }
+  .methodology summary { cursor:pointer; font-weight:600; color:var(--navy); }
+  .methodology p, .methodology ul { font-size:0.85rem; line-height:1.55; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Columbia Basin College — AI Impact &amp; Volatility Dashboard</h1>
+  <p>Maps every CBC academic program to comparable BLS occupations, scored for AI exposure (0-10 scale, source: Karpathy AI Job Risk dataset, derived from 342 BLS occupations) and projected employment outlook (BLS Occupational Outlook Handbook, 2024-2034). Use it to spot programs likely to see significant change from AI over the next 2, 5, and 10 years, flag possible watch-list programs, and explore new program ideas.</p>
+</header>
+<div class="container">
+
+  <div class="stats-row" id="statsRow"></div>
+
+  <div class="charts-row">
+    <div class="chart-card">
+      <h3>Programs by AI Impact Direction</h3>
+      <canvas id="directionChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>Average AI Exposure by Department</h3>
+      <canvas id="deptChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>10-Year AI Disruption Score Distribution</h3>
+      <canvas id="histChart"></canvas>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Program Explorer</h2>
+    <div class="filters">
+      <div class="field">
+        <label>Jump to Program</label>
+        <select id="programSelect"><option value="">Select a program...</option></select>
+      </div>
+      <div class="field">
+        <label>Search</label>
+        <input type="text" id="searchBox" placeholder="Program name or occupation...">
+      </div>
+      <div class="field">
+        <label>Credential Type</label>
+        <select id="credFilter"><option value="">All</option></select>
+      </div>
+      <div class="field">
+        <label>Department</label>
+        <select id="deptFilter"><option value="">All</option></select>
+      </div>
+      <div class="field">
+        <label>AI Impact Direction</label>
+        <select id="dirFilter"><option value="">All</option></select>
+      </div>
+      <div class="field">
+        <label>Horizon for Sort/Color</label>
+        <select id="horizonSelect">
+          <option value="2">2-Year</option>
+          <option value="5" selected>5-Year</option>
+          <option value="10">10-Year</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="programTable">
+        <thead>
+          <tr>
+            <th data-key="name">Program</th>
+            <th data-key="credential">Credential</th>
+            <th data-key="department">Department</th>
+            <th data-key="avg_exposure">AI Exposure (0-10)</th>
+            <th data-key="avg_outlook_pct">10-yr Job Growth %</th>
+            <th data-key="impact_2yr">2-Yr Impact</th>
+            <th data-key="impact_5yr">5-Yr Impact</th>
+            <th data-key="impact_10yr">10-Yr Impact</th>
+            <th data-key="direction">Direction</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <p class="legend-note">Click a row to expand mapped occupations and rationale. "Direction" reflects the combined read of AI exposure + BLS employment outlook: <span class="pill Negative">Negative</span> shrinking + automatable (watch closely), <span class="pill Transform">Transform</span> high AI exposure — tasks/skills will change substantially, <span class="pill Positive">Positive</span> growing with manageable exposure, <span class="pill Mixed">Mixed</span> steady/moderate, <span class="pill Stable">Stable</span> low exposure, hands-on work.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Watch List — Programs to Monitor Closely</h2>
+    <p style="font-size:0.85rem;color:var(--muted);margin-top:-6px;">Programs whose mapped occupations show both a declining/flat BLS employment outlook and meaningful AI exposure. These warrant closer review of enrollment trends, employer demand, and possible program redesign or sunset planning.</p>
+    <div id="watchlist"></div>
+  </div>
+
+  <div class="panel">
+    <h2>New Program Ideas — AI-Era Opportunities</h2>
+    <p style="font-size:0.85rem;color:var(--muted);margin-top:-6px;">Suggested directions for new or redesigned programs that align with CBC's existing strengths, regional employer base, and the AI-exposure trends observed across the current catalog.</p>
+    <div id="opportunities"></div>
+  </div>
+
+  <div class="panel methodology">
+    <details>
+      <summary>Methodology &amp; Data Sources</summary>
+      <p><strong>Program list:</strong> 96 credentials (Bachelor's, Associate, and Certificate-level) scraped from the CBC catalog (catalog.columbiabasin.edu), June 2026.</p>
+      <p><strong>AI exposure scores (0-10):</strong> From Andrej Karpathy's BLS AI exposure dataset (karpathy.ai/jobs, github.com/karpathy/jobs), which scores 342 BLS occupations on "Digital AI Exposure" via LLM analysis of direct automation potential and indirect productivity effects. Calibration: 0-1 minimal (e.g., roofers), 2-3 low (e.g., nurse aides), 4-5 moderate (e.g., RNs), 6-7 high (e.g., teachers, accountants), 8-9 very high (e.g., software developers, paralegals), 10 maximum (e.g., medical transcriptionists). The dataset average is 5.3/10.</p>
+      <p><strong>Employment outlook:</strong> BLS Occupational Outlook Handbook 2024-2034 projected percent employment change, median pay, and typical entry-level education, joined from the same dataset.</p>
+      <p><strong>Program-to-occupation mapping:</strong> Each CBC program was mapped to 1-3 closest BLS occupations based on the program's stated career outcomes/curriculum focus. Where a program maps to multiple occupations, exposure and outlook figures are simple averages.</p>
+      <p><strong>Impact scores (2/5/10-year):</strong> A heuristic "AI Disruption Score" (0-10) computed as average exposure × a horizon multiplier (0.35 for 2-year, 0.70 for 5-year, up to 1.05 capped at 10 for 10-year), reflecting that AI's effect on a role compounds over time. Levels: Minimal (&lt;2), Low (2-4), Moderate (4-6.5), High (6.5-8.5), Very High (&gt;8.5).</p>
+      <p><strong>Direction:</strong> A qualitative read combining exposure and outlook — Negative (declining outlook + meaningful exposure), Transform (high exposure regardless of outlook — the job persists but changes substantially), Positive (growing outlook + moderate exposure), Mixed (steady, moderate exposure), Stable (low exposure, hands-on work).</p>
+      <p><strong>Caveats:</strong> This is a planning aid, not a forecast. Occupation-level BLS/AI-exposure data is a proxy for program-level outcomes; local labor market conditions (e.g., Hanford, Tri-Cities agriculture, regional healthcare systems) can differ substantially from national projections. Use this dashboard to prioritize deeper, program-level conversations — not as a sole basis for program decisions.</p>
+    </details>
+  </div>
+
+  <footer>Built for CBC planning purposes — June 2026. Data: CBC Catalog, Karpathy AI Jobs Dataset, BLS Occupational Outlook Handbook.</footer>
+</div>
+
+<script id="programs-data" type="application/json">[
+ {
+  "name": "Applied Management, BAS",
+  "credential": "Bachelor's",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "top-executives",
+    "title": "Top executives",
+    "exposure": 6,
+    "median_pay_annual": "105350",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 4.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "177300"
+   },
+   {
+    "slug": "administrative-services-managers",
+    "title": "Administrative services and facilities managers",
+    "exposure": 5.0,
+    "median_pay_annual": "106880",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 4.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "18300"
+   }
+  ],
+  "avg_exposure": 5.5,
+  "avg_outlook_pct": 4.0,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 1.9,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 3.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 5.8,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Applied Management with Agriculture Concentration, BAS",
+  "credential": "Bachelor's",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "farmers-ranchers-and-other-agricultural-managers",
+    "title": "Farmers, ranchers, and other agricultural managers",
+    "exposure": 4.0,
+    "median_pay_annual": "87980",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": -1.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-11100"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": -1.0,
+  "direction": "Negative",
+  "narrative": "Occupation projected to shrink due to non-AI structural factors; AI exposure is secondary but adds pressure.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Applied Management with Healthcare Administration Concentration, BAS",
+  "credential": "Bachelor's",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "medical-and-health-services-managers",
+    "title": "Medical and health services managers",
+    "exposure": 6.0,
+    "median_pay_annual": "117960",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 23.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "142900"
+   }
+  ],
+  "avg_exposure": 6.0,
+  "avg_outlook_pct": 23.0,
+  "direction": "Positive",
+  "narrative": "Growing occupation with moderate AI exposure \u2014 solid program outlook, with incremental AI-tool integration into coursework recommended.",
+  "impact_2yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 6.3,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Community Health, BAS",
+  "credential": "Bachelor's",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "health-educators",
+    "title": "Health education specialists",
+    "exposure": 6.0,
+    "median_pay_annual": "63000",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 4.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "3200"
+   },
+   {
+    "slug": "community-health-workers",
+    "title": "Community health workers",
+    "exposure": 3.0,
+    "median_pay_annual": "51030",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": 11.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "7400"
+   }
+  ],
+  "avg_exposure": 4.5,
+  "avg_outlook_pct": 7.5,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 1.6,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 3.1,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.7,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Computer Science, BS",
+  "credential": "Bachelor's",
+  "department": "Computer Science",
+  "occupations": [
+   {
+    "slug": "software-developers",
+    "title": "Software developers, quality assurance analysts, and testers",
+    "exposure": 9,
+    "median_pay_annual": "131450",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 15.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "287900"
+   },
+   {
+    "slug": "computer-and-information-research-scientists",
+    "title": "Computer and information research scientists",
+    "exposure": 9.0,
+    "median_pay_annual": "140910",
+    "entry_education": "Master's degree",
+    "outlook_pct": 20.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "7900"
+   }
+  ],
+  "avg_exposure": 9.0,
+  "avg_outlook_pct": 17.5,
+  "direction": "Transform",
+  "narrative": "Strong job growth combined with high AI exposure: roles will grow in number but change substantially in day-to-day tasks \u2014 AI fluency becomes a core competency.",
+  "impact_2yr": {
+   "score": 3.1,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 6.3,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 9.5,
+   "level": "Very High"
+  }
+ },
+ {
+  "name": "Cyber Security, BAS",
+  "credential": "Bachelor's",
+  "department": "Computer Science",
+  "occupations": [
+   {
+    "slug": "information-security-analysts",
+    "title": "Information security analysts",
+    "exposure": 8.0,
+    "median_pay_annual": "124910",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 29.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "52100"
+   }
+  ],
+  "avg_exposure": 8.0,
+  "avg_outlook_pct": 29.0,
+  "direction": "Transform",
+  "narrative": "Strong job growth combined with high AI exposure: roles will grow in number but change substantially in day-to-day tasks \u2014 AI fluency becomes a core competency.",
+  "impact_2yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 5.6,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 8.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Dental Hygiene, BAS",
+  "credential": "Bachelor's",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "dental-hygienists",
+    "title": "Dental hygienists",
+    "exposure": 2.0,
+    "median_pay_annual": "94260",
+    "entry_education": "Associate's degree",
+    "outlook_pct": 7.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "15500"
+   }
+  ],
+  "avg_exposure": 2.0,
+  "avg_outlook_pct": 7.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 0.7,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_10yr": {
+   "score": 2.1,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Dental Hygiene Completion, BAS",
+  "credential": "Bachelor's",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "dental-hygienists",
+    "title": "Dental hygienists",
+    "exposure": 2.0,
+    "median_pay_annual": "94260",
+    "entry_education": "Associate's degree",
+    "outlook_pct": 7.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "15500"
+   }
+  ],
+  "avg_exposure": 2.0,
+  "avg_outlook_pct": 7.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 0.7,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_10yr": {
+   "score": 2.1,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Health Physics, BAS",
+  "credential": "Bachelor's",
+  "department": "Math, Science & Engineering",
+  "occupations": [
+   {
+    "slug": "health-and-safety-engineers",
+    "title": "Health and safety engineers",
+    "exposure": 5.0,
+    "median_pay_annual": "109660",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 4.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "1100"
+   },
+   {
+    "slug": "nuclear-technicians",
+    "title": "Nuclear technicians",
+    "exposure": 5.0,
+    "median_pay_annual": "104240",
+    "entry_education": "Associate's degree",
+    "outlook_pct": -8.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-500"
+   }
+  ],
+  "avg_exposure": 5.0,
+  "avg_outlook_pct": -2.0,
+  "direction": "Negative",
+  "narrative": "Occupation already projected to shrink, and AI automation compounds the decline \u2014 strong watch-list candidate.",
+  "impact_2yr": {
+   "score": 1.8,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 3.5,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 5.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Nursing, BSN",
+  "credential": "Bachelor's",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "registered-nurses",
+    "title": "Registered nurses",
+    "exposure": 4,
+    "median_pay_annual": "93600",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "166100"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": 5.0,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Project Management, BAS",
+  "credential": "Bachelor's",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "project-management-specialists",
+    "title": "Project management specialists",
+    "exposure": 7,
+    "median_pay_annual": "100750",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 6.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "58700"
+   }
+  ],
+  "avg_exposure": 7.0,
+  "avg_outlook_pct": 6.0,
+  "direction": "Transform",
+  "narrative": "High AI exposure means significant task automation/augmentation is likely even where headcount holds steady \u2014 curriculum must evolve toward AI-augmented workflows.",
+  "impact_2yr": {
+   "score": 2.4,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.9,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 7.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Project Management with Construction Concentration, BAS",
+  "credential": "Bachelor's",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "construction-managers",
+    "title": "Construction managers",
+    "exposure": 5.0,
+    "median_pay_annual": "106980",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 9.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "48100"
+   }
+  ],
+  "avg_exposure": 5.0,
+  "avg_outlook_pct": 9.0,
+  "direction": "Positive",
+  "narrative": "Growing occupation with moderate AI exposure \u2014 solid program outlook, with incremental AI-tool integration into coursework recommended.",
+  "impact_2yr": {
+   "score": 1.8,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 3.5,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 5.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Respiratory Therapy, BAS",
+  "credential": "Bachelor's",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "respiratory-therapists",
+    "title": "Respiratory therapists",
+    "exposure": 4,
+    "median_pay_annual": "80450",
+    "entry_education": "Associate's degree",
+    "outlook_pct": 12.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "16800"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": 12.0,
+  "direction": "Positive",
+  "narrative": "Growing occupation with moderate AI exposure \u2014 solid program outlook, with incremental AI-tool integration into coursework recommended.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Software Development, BAS",
+  "credential": "Bachelor's",
+  "department": "Computer Science",
+  "occupations": [
+   {
+    "slug": "software-developers",
+    "title": "Software developers, quality assurance analysts, and testers",
+    "exposure": 9,
+    "median_pay_annual": "131450",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 15.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "287900"
+   }
+  ],
+  "avg_exposure": 9.0,
+  "avg_outlook_pct": 15.0,
+  "direction": "Transform",
+  "narrative": "Strong job growth combined with high AI exposure: roles will grow in number but change substantially in day-to-day tasks \u2014 AI fluency becomes a core competency.",
+  "impact_2yr": {
+   "score": 3.1,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 6.3,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 9.5,
+   "level": "Very High"
+  }
+ },
+ {
+  "name": "Teacher Education, BAS",
+  "credential": "Bachelor's",
+  "department": "Education",
+  "occupations": [
+   {
+    "slug": "kindergarten-and-elementary-school-teachers",
+    "title": "Kindergarten and elementary school teachers",
+    "exposure": 6.0,
+    "median_pay_annual": "62310",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": -2.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-29800"
+   },
+   {
+    "slug": "high-school-teachers",
+    "title": "High school teachers",
+    "exposure": 7.0,
+    "median_pay_annual": "64580",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": -2.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-17800"
+   }
+  ],
+  "avg_exposure": 6.5,
+  "avg_outlook_pct": -2.0,
+  "direction": "Negative",
+  "narrative": "Occupation already projected to shrink, and AI automation compounds the decline \u2014 strong watch-list candidate.",
+  "impact_2yr": {
+   "score": 2.3,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.5,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 6.8,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Associate in Arts & Sciences, AA",
+  "credential": "Associate",
+  "department": "Arts, Humanities & Communication",
+  "occupations": [
+   {
+    "slug": "postsecondary-teachers",
+    "title": "Postsecondary teachers",
+    "exposure": 7,
+    "median_pay_annual": "83980",
+    "entry_education": "See How to Become One",
+    "outlook_pct": 7.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "96700"
+   }
+  ],
+  "avg_exposure": 7.0,
+  "avg_outlook_pct": 7.0,
+  "direction": "Transform",
+  "narrative": "High AI exposure means significant task automation/augmentation is likely even where headcount holds steady \u2014 curriculum must evolve toward AI-augmented workflows.",
+  "impact_2yr": {
+   "score": 2.4,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.9,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 7.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Accounting, AAS",
+  "credential": "Associate",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "bookkeeping-accounting-and-auditing-clerks",
+    "title": "Bookkeeping, accounting, and auditing clerks",
+    "exposure": 9.0,
+    "median_pay_annual": "49210",
+    "entry_education": "Some college, no degree",
+    "outlook_pct": -6.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-94300"
+   },
+   {
+    "slug": "accountants-and-auditors",
+    "title": "Accountants and auditors",
+    "exposure": 8.0,
+    "median_pay_annual": "81680",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "72800"
+   }
+  ],
+  "avg_exposure": 8.5,
+  "avg_outlook_pct": -0.5,
+  "direction": "Negative",
+  "narrative": "Occupation already projected to shrink, and AI automation compounds the decline \u2014 strong watch-list candidate.",
+  "impact_2yr": {
+   "score": 3.0,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 5.9,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 8.9,
+   "level": "Very High"
+  }
+ },
+ {
+  "name": "Agribusiness, AAS",
+  "credential": "Associate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "farmers-ranchers-and-other-agricultural-managers",
+    "title": "Farmers, ranchers, and other agricultural managers",
+    "exposure": 4.0,
+    "median_pay_annual": "87980",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": -1.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-11100"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": -1.0,
+  "direction": "Negative",
+  "narrative": "Occupation projected to shrink due to non-AI structural factors; AI exposure is secondary but adds pressure.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Agriculture Production, AAS",
+  "credential": "Associate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "agricultural-workers",
+    "title": "Agricultural workers",
+    "exposure": 3.0,
+    "median_pay_annual": "35980",
+    "entry_education": "See How to Become One",
+    "outlook_pct": -3.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-22500"
+   }
+  ],
+  "avg_exposure": 3.0,
+  "avg_outlook_pct": -3.0,
+  "direction": "Negative",
+  "narrative": "Occupation projected to shrink due to non-AI structural factors; AI exposure is secondary but adds pressure.",
+  "impact_2yr": {
+   "score": 1.0,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 3.2,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Automotive Technology, AAS",
+  "credential": "Associate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "automotive-service-technicians-and-mechanics",
+    "title": "Automotive service technicians and mechanics",
+    "exposure": 3.0,
+    "median_pay_annual": "49670",
+    "entry_education": "Postsecondary nondegree award",
+    "outlook_pct": 4.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "33600"
+   }
+  ],
+  "avg_exposure": 3.0,
+  "avg_outlook_pct": 4.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 1.0,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 3.2,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Bioengineering and Chemical Engineering, AS-T",
+  "credential": "Associate",
+  "department": "Math, Science & Engineering",
+  "occupations": [
+   {
+    "slug": "chemical-engineers",
+    "title": "Chemical engineers",
+    "exposure": 6.0,
+    "median_pay_annual": "121860",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 3.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "600"
+   }
+  ],
+  "avg_exposure": 6.0,
+  "avg_outlook_pct": 3.0,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 6.3,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Biological Sciences/Environmental Sciences/Chemistry/Geology/Earth Sciences, AS-T",
+  "credential": "Associate",
+  "department": "Math, Science & Engineering",
+  "occupations": [
+   {
+    "slug": "environmental-scientists-and-specialists",
+    "title": "Environmental scientists and specialists",
+    "exposure": 6.0,
+    "median_pay_annual": "80060",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 4.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "4000"
+   },
+   {
+    "slug": "chemists-and-materials-scientists",
+    "title": "Chemists and materials scientists",
+    "exposure": 7.0,
+    "median_pay_annual": "86620",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "4700"
+   }
+  ],
+  "avg_exposure": 6.5,
+  "avg_outlook_pct": 4.5,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 2.3,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.5,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 6.8,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Biology, AA",
+  "credential": "Associate",
+  "department": "Math, Science & Engineering",
+  "occupations": [
+   {
+    "slug": "medical-scientists",
+    "title": "Medical scientists",
+    "exposure": 7.0,
+    "median_pay_annual": "100590",
+    "entry_education": "Doctoral or professional degree",
+    "outlook_pct": 9.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "14300"
+   },
+   {
+    "slug": "biological-technicians",
+    "title": "Biological technicians",
+    "exposure": 5.0,
+    "median_pay_annual": "52000",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 3.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "2900"
+   }
+  ],
+  "avg_exposure": 6.0,
+  "avg_outlook_pct": 6.0,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 6.3,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Business, AA",
+  "credential": "Associate",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "management-analysts",
+    "title": "Management analysts",
+    "exposure": 7.0,
+    "median_pay_annual": "101190",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 9.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "94500"
+   }
+  ],
+  "avg_exposure": 7.0,
+  "avg_outlook_pct": 9.0,
+  "direction": "Transform",
+  "narrative": "Strong job growth combined with high AI exposure: roles will grow in number but change substantially in day-to-day tasks \u2014 AI fluency becomes a core competency.",
+  "impact_2yr": {
+   "score": 2.4,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.9,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 7.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Business Administration, AAS",
+  "credential": "Associate",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "management-analysts",
+    "title": "Management analysts",
+    "exposure": 7.0,
+    "median_pay_annual": "101190",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 9.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "94500"
+   }
+  ],
+  "avg_exposure": 7.0,
+  "avg_outlook_pct": 9.0,
+  "direction": "Transform",
+  "narrative": "Strong job growth combined with high AI exposure: roles will grow in number but change substantially in day-to-day tasks \u2014 AI fluency becomes a core competency.",
+  "impact_2yr": {
+   "score": 2.4,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.9,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 7.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Civil and Mechanical Engineering, AS-T",
+  "credential": "Associate",
+  "department": "Math, Science & Engineering",
+  "occupations": [
+   {
+    "slug": "civil-engineers",
+    "title": "Civil engineers",
+    "exposure": 6.0,
+    "median_pay_annual": "99590",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "18500"
+   },
+   {
+    "slug": "mechanical-engineers",
+    "title": "Mechanical engineers",
+    "exposure": 7.0,
+    "median_pay_annual": "102320",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 9.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "26500"
+   }
+  ],
+  "avg_exposure": 6.5,
+  "avg_outlook_pct": 7.0,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 2.3,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.5,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 6.8,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Computer Science, AA",
+  "credential": "Associate",
+  "department": "Computer Science",
+  "occupations": [
+   {
+    "slug": "software-developers",
+    "title": "Software developers, quality assurance analysts, and testers",
+    "exposure": 9,
+    "median_pay_annual": "131450",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 15.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "287900"
+   },
+   {
+    "slug": "computer-programmers",
+    "title": "Computer programmers",
+    "exposure": 9.0,
+    "median_pay_annual": "98670",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": -6.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-7200"
+   }
+  ],
+  "avg_exposure": 9.0,
+  "avg_outlook_pct": 4.5,
+  "direction": "Transform",
+  "narrative": "High AI exposure means significant task automation/augmentation is likely even where headcount holds steady \u2014 curriculum must evolve toward AI-augmented workflows.",
+  "impact_2yr": {
+   "score": 3.1,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 6.3,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 9.5,
+   "level": "Very High"
+  }
+ },
+ {
+  "name": "Criminal Justice, AAS",
+  "credential": "Associate",
+  "department": "Social & Behavioral Sciences",
+  "occupations": [
+   {
+    "slug": "police-and-detectives",
+    "title": "Police and detectives",
+    "exposure": 4,
+    "median_pay_annual": "77270",
+    "entry_education": "See How to Become One",
+    "outlook_pct": 3.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "20900"
+   },
+   {
+    "slug": "correctional-officers",
+    "title": "Correctional officers and bailiffs",
+    "exposure": 3.0,
+    "median_pay_annual": "57950",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": -7.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-30500"
+   }
+  ],
+  "avg_exposure": 3.5,
+  "avg_outlook_pct": -2.0,
+  "direction": "Negative",
+  "narrative": "Occupation projected to shrink due to non-AI structural factors; AI exposure is secondary but adds pressure.",
+  "impact_2yr": {
+   "score": 1.2,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.4,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 3.7,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Cyber Security, AAS",
+  "credential": "Associate",
+  "department": "Computer Science",
+  "occupations": [
+   {
+    "slug": "information-security-analysts",
+    "title": "Information security analysts",
+    "exposure": 8.0,
+    "median_pay_annual": "124910",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 29.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "52100"
+   }
+  ],
+  "avg_exposure": 8.0,
+  "avg_outlook_pct": 29.0,
+  "direction": "Transform",
+  "narrative": "Strong job growth combined with high AI exposure: roles will grow in number but change substantially in day-to-day tasks \u2014 AI fluency becomes a core competency.",
+  "impact_2yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 5.6,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 8.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Dental Assisting, AAS",
+  "credential": "Associate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "dental-assistants",
+    "title": "Dental assistants",
+    "exposure": 3.0,
+    "median_pay_annual": "47300",
+    "entry_education": "Postsecondary nondegree award",
+    "outlook_pct": 6.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "24400"
+   }
+  ],
+  "avg_exposure": 3.0,
+  "avg_outlook_pct": 6.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 1.0,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 3.2,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Digital Marketing, AAS-T",
+  "credential": "Associate",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "market-research-analysts",
+    "title": "Market research analysts",
+    "exposure": 9.0,
+    "median_pay_annual": "76950",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 7.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "63000"
+   },
+   {
+    "slug": "advertising-promotions-and-marketing-managers",
+    "title": "Advertising, promotions, and marketing managers",
+    "exposure": 8.0,
+    "median_pay_annual": "159660",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 6.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "26100"
+   }
+  ],
+  "avg_exposure": 8.5,
+  "avg_outlook_pct": 6.5,
+  "direction": "Transform",
+  "narrative": "High AI exposure means significant task automation/augmentation is likely even where headcount holds steady \u2014 curriculum must evolve toward AI-augmented workflows.",
+  "impact_2yr": {
+   "score": 3.0,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 5.9,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 8.9,
+   "level": "Very High"
+  }
+ },
+ {
+  "name": "Early Childhood Education, AAS",
+  "credential": "Associate",
+  "department": "Education",
+  "occupations": [
+   {
+    "slug": "preschool-teachers",
+    "title": "Preschool teachers",
+    "exposure": 3,
+    "median_pay_annual": "37120",
+    "entry_education": "Associate's degree",
+    "outlook_pct": 4.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "22900"
+   },
+   {
+    "slug": "childcare-workers",
+    "title": "Childcare workers",
+    "exposure": 2.0,
+    "median_pay_annual": "32050",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": -3.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-29200"
+   }
+  ],
+  "avg_exposure": 2.5,
+  "avg_outlook_pct": 0.5,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 0.9,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 1.8,
+   "level": "Minimal"
+  },
+  "impact_10yr": {
+   "score": 2.6,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Engineering Technology, AAS",
+  "credential": "Associate",
+  "department": "Math, Science & Engineering",
+  "occupations": [
+   {
+    "slug": "industrial-engineering-technicians",
+    "title": "Industrial engineering technologists and technicians",
+    "exposure": 6.0,
+    "median_pay_annual": "64790",
+    "entry_education": "Associate's degree",
+    "outlook_pct": 2.0,
+    "outlook_desc": "Slower than average",
+    "employment_change": "1300"
+   }
+  ],
+  "avg_exposure": 6.0,
+  "avg_outlook_pct": 2.0,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 6.3,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Engineering/Physics/Atmospheric Sciences, AS-T",
+  "credential": "Associate",
+  "department": "Math, Science & Engineering",
+  "occupations": [
+   {
+    "slug": "mechanical-engineers",
+    "title": "Mechanical engineers",
+    "exposure": 7.0,
+    "median_pay_annual": "102320",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 9.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "26500"
+   },
+   {
+    "slug": "physicists-and-astronomers",
+    "title": "Physicists and astronomers",
+    "exposure": 7,
+    "median_pay_annual": "166290",
+    "entry_education": "Doctoral or professional degree",
+    "outlook_pct": 4.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "1000"
+   }
+  ],
+  "avg_exposure": 7.0,
+  "avg_outlook_pct": 6.5,
+  "direction": "Transform",
+  "narrative": "High AI exposure means significant task automation/augmentation is likely even where headcount holds steady \u2014 curriculum must evolve toward AI-augmented workflows.",
+  "impact_2yr": {
+   "score": 2.4,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.9,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 7.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Fire Science, AAS",
+  "credential": "Associate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "firefighters",
+    "title": "Firefighters",
+    "exposure": 3.0,
+    "median_pay_annual": "59530",
+    "entry_education": "Postsecondary nondegree award",
+    "outlook_pct": 3.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "11800"
+   }
+  ],
+  "avg_exposure": 3.0,
+  "avg_outlook_pct": 3.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 1.0,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 3.2,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Health Science, AS",
+  "credential": "Associate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "medical-and-health-services-managers",
+    "title": "Medical and health services managers",
+    "exposure": 6.0,
+    "median_pay_annual": "117960",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 23.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "142900"
+   },
+   {
+    "slug": "registered-nurses",
+    "title": "Registered nurses",
+    "exposure": 4,
+    "median_pay_annual": "93600",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "166100"
+   }
+  ],
+  "avg_exposure": 5.0,
+  "avg_outlook_pct": 14.0,
+  "direction": "Positive",
+  "narrative": "Growing occupation with moderate AI exposure \u2014 solid program outlook, with incremental AI-tool integration into coursework recommended.",
+  "impact_2yr": {
+   "score": 1.8,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 3.5,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 5.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Logistics and Supply Chain Resilience, AAS-T",
+  "credential": "Associate",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "logisticians",
+    "title": "Logisticians",
+    "exposure": 7.0,
+    "median_pay_annual": "80880",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 17.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "40300"
+   }
+  ],
+  "avg_exposure": 7.0,
+  "avg_outlook_pct": 17.0,
+  "direction": "Transform",
+  "narrative": "Strong job growth combined with high AI exposure: roles will grow in number but change substantially in day-to-day tasks \u2014 AI fluency becomes a core competency.",
+  "impact_2yr": {
+   "score": 2.4,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.9,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 7.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Math Education, AA",
+  "credential": "Associate",
+  "department": "Education",
+  "occupations": [
+   {
+    "slug": "high-school-teachers",
+    "title": "High school teachers",
+    "exposure": 7.0,
+    "median_pay_annual": "64580",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": -2.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-17800"
+   },
+   {
+    "slug": "kindergarten-and-elementary-school-teachers",
+    "title": "Kindergarten and elementary school teachers",
+    "exposure": 6.0,
+    "median_pay_annual": "62310",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": -2.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-29800"
+   }
+  ],
+  "avg_exposure": 6.5,
+  "avg_outlook_pct": -2.0,
+  "direction": "Negative",
+  "narrative": "Occupation already projected to shrink, and AI automation compounds the decline \u2014 strong watch-list candidate.",
+  "impact_2yr": {
+   "score": 2.3,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.5,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 6.8,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Medical Assistant, AAS",
+  "credential": "Associate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "medical-assistants",
+    "title": "Medical assistants",
+    "exposure": 4.0,
+    "median_pay_annual": "44200",
+    "entry_education": "Postsecondary nondegree award",
+    "outlook_pct": 12.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "101200"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": 12.0,
+  "direction": "Positive",
+  "narrative": "Growing occupation with moderate AI exposure \u2014 solid program outlook, with incremental AI-tool integration into coursework recommended.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Multi-Occupational Trades, AAS",
+  "credential": "Associate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "general-maintenance-and-repair-workers",
+    "title": "General maintenance and repair workers",
+    "exposure": 2.0,
+    "median_pay_annual": "48620",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": 4.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "62400"
+   }
+  ],
+  "avg_exposure": 2.0,
+  "avg_outlook_pct": 4.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 0.7,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_10yr": {
+   "score": 2.1,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Nuclear Technology Instrumentation & Control Technician, AAS",
+  "credential": "Associate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "nuclear-technicians",
+    "title": "Nuclear technicians",
+    "exposure": 5.0,
+    "median_pay_annual": "104240",
+    "entry_education": "Associate's degree",
+    "outlook_pct": -8.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-500"
+   },
+   {
+    "slug": "power-plant-operators-distributors-and-dispatchers",
+    "title": "Power plant operators, distributors, and dispatchers",
+    "exposure": 6,
+    "median_pay_annual": "103600",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": -10.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-4700"
+   }
+  ],
+  "avg_exposure": 5.5,
+  "avg_outlook_pct": -9.0,
+  "direction": "Negative",
+  "narrative": "Occupation already projected to shrink, and AI automation compounds the decline \u2014 strong watch-list candidate.",
+  "impact_2yr": {
+   "score": 1.9,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 3.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 5.8,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Nuclear Technology Non-Licensed Nuclear Operator, AAS",
+  "credential": "Associate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "power-plant-operators-distributors-and-dispatchers",
+    "title": "Power plant operators, distributors, and dispatchers",
+    "exposure": 6,
+    "median_pay_annual": "103600",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": -10.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-4700"
+   }
+  ],
+  "avg_exposure": 6.0,
+  "avg_outlook_pct": -10.0,
+  "direction": "Negative",
+  "narrative": "Occupation already projected to shrink, and AI automation compounds the decline \u2014 strong watch-list candidate.",
+  "impact_2yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 6.3,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Nuclear Technology Radiation Protection Technician, AAS",
+  "credential": "Associate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "nuclear-technicians",
+    "title": "Nuclear technicians",
+    "exposure": 5.0,
+    "median_pay_annual": "104240",
+    "entry_education": "Associate's degree",
+    "outlook_pct": -8.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-500"
+   }
+  ],
+  "avg_exposure": 5.0,
+  "avg_outlook_pct": -8.0,
+  "direction": "Negative",
+  "narrative": "Occupation already projected to shrink, and AI automation compounds the decline \u2014 strong watch-list candidate.",
+  "impact_2yr": {
+   "score": 1.8,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 3.5,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 5.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Nursing (ADN), AAS-T",
+  "credential": "Associate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "registered-nurses",
+    "title": "Registered nurses",
+    "exposure": 4,
+    "median_pay_annual": "93600",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "166100"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": 5.0,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Occupational Safety & Health Technology, AAS",
+  "credential": "Associate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "occupational-health-and-safety-specialists-and-technicians",
+    "title": "Occupational health and safety specialists and technicians",
+    "exposure": 5.0,
+    "median_pay_annual": "78900",
+    "entry_education": "See How to Become One",
+    "outlook_pct": 12.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "19200"
+   }
+  ],
+  "avg_exposure": 5.0,
+  "avg_outlook_pct": 12.0,
+  "direction": "Positive",
+  "narrative": "Growing occupation with moderate AI exposure \u2014 solid program outlook, with incremental AI-tool integration into coursework recommended.",
+  "impact_2yr": {
+   "score": 1.8,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 3.5,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 5.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Paramedicine, AAS",
+  "credential": "Associate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "emts-and-paramedics",
+    "title": "EMTs and paramedics",
+    "exposure": 3.0,
+    "median_pay_annual": "46350",
+    "entry_education": "Postsecondary nondegree award",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "14300"
+   }
+  ],
+  "avg_exposure": 3.0,
+  "avg_outlook_pct": 5.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 1.0,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 3.2,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Pre-Nursing, AA",
+  "credential": "Associate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "registered-nurses",
+    "title": "Registered nurses",
+    "exposure": 4,
+    "median_pay_annual": "93600",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "166100"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": 5.0,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Precision Machining Technology, AAS",
+  "credential": "Associate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "machinists-and-tool-and-die-makers",
+    "title": "Machinists and tool and die makers",
+    "exposure": 4.0,
+    "median_pay_annual": "57700",
+    "entry_education": "See How to Become One",
+    "outlook_pct": -2.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-5900"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": -2.0,
+  "direction": "Negative",
+  "narrative": "Occupation projected to shrink due to non-AI structural factors; AI exposure is secondary but adds pressure.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Programming and Software Development, AAS",
+  "credential": "Associate",
+  "department": "Computer Science",
+  "occupations": [
+   {
+    "slug": "computer-programmers",
+    "title": "Computer programmers",
+    "exposure": 9.0,
+    "median_pay_annual": "98670",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": -6.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-7200"
+   },
+   {
+    "slug": "software-developers",
+    "title": "Software developers, quality assurance analysts, and testers",
+    "exposure": 9,
+    "median_pay_annual": "131450",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 15.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "287900"
+   }
+  ],
+  "avg_exposure": 9.0,
+  "avg_outlook_pct": 4.5,
+  "direction": "Transform",
+  "narrative": "High AI exposure means significant task automation/augmentation is likely even where headcount holds steady \u2014 curriculum must evolve toward AI-augmented workflows.",
+  "impact_2yr": {
+   "score": 3.1,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 6.3,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 9.5,
+   "level": "Very High"
+  }
+ },
+ {
+  "name": "Project Management, AAS",
+  "credential": "Associate",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "project-management-specialists",
+    "title": "Project management specialists",
+    "exposure": 7,
+    "median_pay_annual": "100750",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 6.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "58700"
+   }
+  ],
+  "avg_exposure": 7.0,
+  "avg_outlook_pct": 6.0,
+  "direction": "Transform",
+  "narrative": "High AI exposure means significant task automation/augmentation is likely even where headcount holds steady \u2014 curriculum must evolve toward AI-augmented workflows.",
+  "impact_2yr": {
+   "score": 2.4,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.9,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 7.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Radiologic Technology, AAS",
+  "credential": "Associate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "radiologic-technologists",
+    "title": "Radiologic and MRI technologists",
+    "exposure": 4,
+    "median_pay_annual": "78980",
+    "entry_education": "Associate's degree",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "12900"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": 5.0,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Software Development, AAS",
+  "credential": "Associate",
+  "department": "Computer Science",
+  "occupations": [
+   {
+    "slug": "software-developers",
+    "title": "Software developers, quality assurance analysts, and testers",
+    "exposure": 9,
+    "median_pay_annual": "131450",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 15.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "287900"
+   }
+  ],
+  "avg_exposure": 9.0,
+  "avg_outlook_pct": 15.0,
+  "direction": "Transform",
+  "narrative": "Strong job growth combined with high AI exposure: roles will grow in number but change substantially in day-to-day tasks \u2014 AI fluency becomes a core competency.",
+  "impact_2yr": {
+   "score": 3.1,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 6.3,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 9.5,
+   "level": "Very High"
+  }
+ },
+ {
+  "name": "Surgical Technology, AAS",
+  "credential": "Associate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "surgical-technologists",
+    "title": "Surgical assistants and technologists",
+    "exposure": 3,
+    "median_pay_annual": "62480",
+    "entry_education": "Postsecondary nondegree award",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "6500"
+   }
+  ],
+  "avg_exposure": 3.0,
+  "avg_outlook_pct": 5.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 1.0,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 3.2,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Welding Technology, AAS",
+  "credential": "Associate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "welders-cutters-solderers-and-brazers",
+    "title": "Welders, cutters, solderers, and brazers",
+    "exposure": 2,
+    "median_pay_annual": "51000",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": 2.0,
+    "outlook_desc": "Slower than average",
+    "employment_change": "9900"
+   }
+  ],
+  "avg_exposure": 2.0,
+  "avg_outlook_pct": 2.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 0.7,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_10yr": {
+   "score": 2.1,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Accounting, 1YC",
+  "credential": "One-Year Certificate",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "bookkeeping-accounting-and-auditing-clerks",
+    "title": "Bookkeeping, accounting, and auditing clerks",
+    "exposure": 9.0,
+    "median_pay_annual": "49210",
+    "entry_education": "Some college, no degree",
+    "outlook_pct": -6.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-94300"
+   }
+  ],
+  "avg_exposure": 9.0,
+  "avg_outlook_pct": -6.0,
+  "direction": "Negative",
+  "narrative": "Occupation already projected to shrink, and AI automation compounds the decline \u2014 strong watch-list candidate.",
+  "impact_2yr": {
+   "score": 3.1,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 6.3,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 9.5,
+   "level": "Very High"
+  }
+ },
+ {
+  "name": "Administrative Assistant, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "secretaries-and-administrative-assistants",
+    "title": "Secretaries and administrative assistants",
+    "exposure": 8,
+    "median_pay_annual": "47460",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": 0.0,
+    "outlook_desc": "Little or no change",
+    "employment_change": "-12400"
+   }
+  ],
+  "avg_exposure": 8.0,
+  "avg_outlook_pct": 0.0,
+  "direction": "Transform",
+  "narrative": "High AI exposure means significant task automation/augmentation is likely even where headcount holds steady \u2014 curriculum must evolve toward AI-augmented workflows.",
+  "impact_2yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 5.6,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 8.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Automotive Maintenance and Light Repair, 1YC",
+  "credential": "One-Year Certificate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "automotive-service-technicians-and-mechanics",
+    "title": "Automotive service technicians and mechanics",
+    "exposure": 3.0,
+    "median_pay_annual": "49670",
+    "entry_education": "Postsecondary nondegree award",
+    "outlook_pct": 4.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "33600"
+   }
+  ],
+  "avg_exposure": 3.0,
+  "avg_outlook_pct": 4.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 1.0,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 3.2,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Business Administration, 1YC",
+  "credential": "One-Year Certificate",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "management-analysts",
+    "title": "Management analysts",
+    "exposure": 7.0,
+    "median_pay_annual": "101190",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 9.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "94500"
+   }
+  ],
+  "avg_exposure": 7.0,
+  "avg_outlook_pct": 9.0,
+  "direction": "Transform",
+  "narrative": "Strong job growth combined with high AI exposure: roles will grow in number but change substantially in day-to-day tasks \u2014 AI fluency becomes a core competency.",
+  "impact_2yr": {
+   "score": 2.4,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.9,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 7.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Computed Tomography (CT) Technology, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "radiologic-technologists",
+    "title": "Radiologic and MRI technologists",
+    "exposure": 4,
+    "median_pay_annual": "78980",
+    "entry_education": "Associate's degree",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "12900"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": 5.0,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Computer Aided Drafting, 1YC",
+  "credential": "One-Year Certificate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "drafters",
+    "title": "Drafters",
+    "exposure": 9.0,
+    "median_pay_annual": "65380",
+    "entry_education": "Associate's degree",
+    "outlook_pct": 0.0,
+    "outlook_desc": "Little or no change",
+    "employment_change": "-600"
+   }
+  ],
+  "avg_exposure": 9.0,
+  "avg_outlook_pct": 0.0,
+  "direction": "Transform",
+  "narrative": "High AI exposure means significant task automation/augmentation is likely even where headcount holds steady \u2014 curriculum must evolve toward AI-augmented workflows.",
+  "impact_2yr": {
+   "score": 3.1,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 6.3,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 9.5,
+   "level": "Very High"
+  }
+ },
+ {
+  "name": "Computer Applications, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Computer Science",
+  "occupations": [
+   {
+    "slug": "computer-support-specialists",
+    "title": "Computer support specialists",
+    "exposure": 8.0,
+    "median_pay_annual": "61550",
+    "entry_education": "See How to Become One",
+    "outlook_pct": -3.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-24200"
+   }
+  ],
+  "avg_exposure": 8.0,
+  "avg_outlook_pct": -3.0,
+  "direction": "Negative",
+  "narrative": "Occupation already projected to shrink, and AI automation compounds the decline \u2014 strong watch-list candidate.",
+  "impact_2yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 5.6,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 8.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Computer and Information Technology, 1YC",
+  "credential": "One-Year Certificate",
+  "department": "Computer Science",
+  "occupations": [
+   {
+    "slug": "computer-support-specialists",
+    "title": "Computer support specialists",
+    "exposure": 8.0,
+    "median_pay_annual": "61550",
+    "entry_education": "See How to Become One",
+    "outlook_pct": -3.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-24200"
+   },
+   {
+    "slug": "network-and-computer-systems-administrators",
+    "title": "Network and computer systems administrators",
+    "exposure": 8.0,
+    "median_pay_annual": "96800",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": -4.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-13800"
+   }
+  ],
+  "avg_exposure": 8.0,
+  "avg_outlook_pct": -3.5,
+  "direction": "Negative",
+  "narrative": "Occupation already projected to shrink, and AI automation compounds the decline \u2014 strong watch-list candidate.",
+  "impact_2yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 5.6,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 8.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Computer and Information Technology, C",
+  "credential": "Certificate",
+  "department": "Computer Science",
+  "occupations": [
+   {
+    "slug": "computer-support-specialists",
+    "title": "Computer support specialists",
+    "exposure": 8.0,
+    "median_pay_annual": "61550",
+    "entry_education": "See How to Become One",
+    "outlook_pct": -3.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-24200"
+   },
+   {
+    "slug": "network-and-computer-systems-administrators",
+    "title": "Network and computer systems administrators",
+    "exposure": 8.0,
+    "median_pay_annual": "96800",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": -4.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-13800"
+   }
+  ],
+  "avg_exposure": 8.0,
+  "avg_outlook_pct": -3.5,
+  "direction": "Negative",
+  "narrative": "Occupation already projected to shrink, and AI automation compounds the decline \u2014 strong watch-list candidate.",
+  "impact_2yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 5.6,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 8.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Crop and Soil, C",
+  "credential": "Certificate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "agricultural-and-food-scientists",
+    "title": "Agricultural and food scientists",
+    "exposure": 6.0,
+    "median_pay_annual": "78770",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 6.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "2300"
+   },
+   {
+    "slug": "agricultural-workers",
+    "title": "Agricultural workers",
+    "exposure": 3.0,
+    "median_pay_annual": "35980",
+    "entry_education": "See How to Become One",
+    "outlook_pct": -3.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-22500"
+   }
+  ],
+  "avg_exposure": 4.5,
+  "avg_outlook_pct": 1.5,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 1.6,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 3.1,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.7,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Dental Assisting, 1YC",
+  "credential": "One-Year Certificate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "dental-assistants",
+    "title": "Dental assistants",
+    "exposure": 3.0,
+    "median_pay_annual": "47300",
+    "entry_education": "Postsecondary nondegree award",
+    "outlook_pct": 6.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "24400"
+   }
+  ],
+  "avg_exposure": 3.0,
+  "avg_outlook_pct": 6.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 1.0,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 3.2,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "EMT-Basic, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "emts-and-paramedics",
+    "title": "EMTs and paramedics",
+    "exposure": 3.0,
+    "median_pay_annual": "46350",
+    "entry_education": "Postsecondary nondegree award",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "14300"
+   }
+  ],
+  "avg_exposure": 3.0,
+  "avg_outlook_pct": 5.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 1.0,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 3.2,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Entrepreneurship and Business Development, C",
+  "credential": "Certificate",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "management-analysts",
+    "title": "Management analysts",
+    "exposure": 7.0,
+    "median_pay_annual": "101190",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 9.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "94500"
+   }
+  ],
+  "avg_exposure": 7.0,
+  "avg_outlook_pct": 9.0,
+  "direction": "Transform",
+  "narrative": "Strong job growth combined with high AI exposure: roles will grow in number but change substantially in day-to-day tasks \u2014 AI fluency becomes a core competency.",
+  "impact_2yr": {
+   "score": 2.4,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.9,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 7.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Expanded Functions Dental Auxiliary, C",
+  "credential": "Certificate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "dental-assistants",
+    "title": "Dental assistants",
+    "exposure": 3.0,
+    "median_pay_annual": "47300",
+    "entry_education": "Postsecondary nondegree award",
+    "outlook_pct": 6.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "24400"
+   },
+   {
+    "slug": "dental-hygienists",
+    "title": "Dental hygienists",
+    "exposure": 2.0,
+    "median_pay_annual": "94260",
+    "entry_education": "Associate's degree",
+    "outlook_pct": 7.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "15500"
+   }
+  ],
+  "avg_exposure": 2.5,
+  "avg_outlook_pct": 6.5,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 0.9,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 1.8,
+   "level": "Minimal"
+  },
+  "impact_10yr": {
+   "score": 2.6,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Hospitality, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "lodging-managers",
+    "title": "Lodging managers",
+    "exposure": 5.0,
+    "median_pay_annual": "68130",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": 3.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "1800"
+   },
+   {
+    "slug": "food-service-managers",
+    "title": "Food service managers",
+    "exposure": 4.0,
+    "median_pay_annual": "65310",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": 6.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "22600"
+   }
+  ],
+  "avg_exposure": 4.5,
+  "avg_outlook_pct": 4.5,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 1.6,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 3.1,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.7,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Hydroponics and Greenhouse Management, C",
+  "credential": "Certificate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "agricultural-and-food-scientists",
+    "title": "Agricultural and food scientists",
+    "exposure": 6.0,
+    "median_pay_annual": "78770",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 6.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "2300"
+   },
+   {
+    "slug": "agricultural-workers",
+    "title": "Agricultural workers",
+    "exposure": 3.0,
+    "median_pay_annual": "35980",
+    "entry_education": "See How to Become One",
+    "outlook_pct": -3.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-22500"
+   }
+  ],
+  "avg_exposure": 4.5,
+  "avg_outlook_pct": 1.5,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 1.6,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 3.1,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.7,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Industrial Technology, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "industrial-engineering-technicians",
+    "title": "Industrial engineering technologists and technicians",
+    "exposure": 6.0,
+    "median_pay_annual": "64790",
+    "entry_education": "Associate's degree",
+    "outlook_pct": 2.0,
+    "outlook_desc": "Slower than average",
+    "employment_change": "1300"
+   }
+  ],
+  "avg_exposure": 6.0,
+  "avg_outlook_pct": 2.0,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 6.3,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Introduction to Automotive Preventative Maintenance, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "automotive-service-technicians-and-mechanics",
+    "title": "Automotive service technicians and mechanics",
+    "exposure": 3.0,
+    "median_pay_annual": "49670",
+    "entry_education": "Postsecondary nondegree award",
+    "outlook_pct": 4.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "33600"
+   }
+  ],
+  "avg_exposure": 3.0,
+  "avg_outlook_pct": 4.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 1.0,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 3.2,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Introduction to CNC, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "machinists-and-tool-and-die-makers",
+    "title": "Machinists and tool and die makers",
+    "exposure": 4.0,
+    "median_pay_annual": "57700",
+    "entry_education": "See How to Become One",
+    "outlook_pct": -2.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-5900"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": -2.0,
+  "direction": "Negative",
+  "narrative": "Occupation projected to shrink due to non-AI structural factors; AI exposure is secondary but adds pressure.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Leadership, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "training-and-development-specialists",
+    "title": "Training and development specialists",
+    "exposure": 7,
+    "median_pay_annual": "65850",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 11.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "48700"
+   }
+  ],
+  "avg_exposure": 7.0,
+  "avg_outlook_pct": 11.0,
+  "direction": "Transform",
+  "narrative": "Strong job growth combined with high AI exposure: roles will grow in number but change substantially in day-to-day tasks \u2014 AI fluency becomes a core competency.",
+  "impact_2yr": {
+   "score": 2.4,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.9,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 7.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Logistics Technician, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "logisticians",
+    "title": "Logisticians",
+    "exposure": 7.0,
+    "median_pay_annual": "80880",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 17.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "40300"
+   },
+   {
+    "slug": "material-recording-clerks",
+    "title": "Material recording clerks",
+    "exposure": 7.0,
+    "median_pay_annual": "46120",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": -6.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-75800"
+   }
+  ],
+  "avg_exposure": 7.0,
+  "avg_outlook_pct": 5.5,
+  "direction": "Transform",
+  "narrative": "High AI exposure means significant task automation/augmentation is likely even where headcount holds steady \u2014 curriculum must evolve toward AI-augmented workflows.",
+  "impact_2yr": {
+   "score": 2.4,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.9,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 7.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Magnetic Resonance Imaging (MRI) Technology, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "radiologic-technologists",
+    "title": "Radiologic and MRI technologists",
+    "exposure": 4,
+    "median_pay_annual": "78980",
+    "entry_education": "Associate's degree",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "12900"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": 5.0,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Mammography, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "radiologic-technologists",
+    "title": "Radiologic and MRI technologists",
+    "exposure": 4,
+    "median_pay_annual": "78980",
+    "entry_education": "Associate's degree",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "12900"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": 5.0,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Manual Machining, C",
+  "credential": "Certificate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "machinists-and-tool-and-die-makers",
+    "title": "Machinists and tool and die makers",
+    "exposure": 4.0,
+    "median_pay_annual": "57700",
+    "entry_education": "See How to Become One",
+    "outlook_pct": -2.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-5900"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": -2.0,
+  "direction": "Negative",
+  "narrative": "Occupation projected to shrink due to non-AI structural factors; AI exposure is secondary but adds pressure.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Manual Machining, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "machinists-and-tool-and-die-makers",
+    "title": "Machinists and tool and die makers",
+    "exposure": 4.0,
+    "median_pay_annual": "57700",
+    "entry_education": "See How to Become One",
+    "outlook_pct": -2.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-5900"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": -2.0,
+  "direction": "Negative",
+  "narrative": "Occupation projected to shrink due to non-AI structural factors; AI exposure is secondary but adds pressure.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Medical Assistant, 1YC",
+  "credential": "One-Year Certificate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "medical-assistants",
+    "title": "Medical assistants",
+    "exposure": 4.0,
+    "median_pay_annual": "44200",
+    "entry_education": "Postsecondary nondegree award",
+    "outlook_pct": 12.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "101200"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": 12.0,
+  "direction": "Positive",
+  "narrative": "Growing occupation with moderate AI exposure \u2014 solid program outlook, with incremental AI-tool integration into coursework recommended.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Medical Office Specialist, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "medical-records-and-health-information-technicians",
+    "title": "Medical records specialists",
+    "exposure": 9.0,
+    "median_pay_annual": "50250",
+    "entry_education": "Postsecondary nondegree award",
+    "outlook_pct": 7.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "13800"
+   }
+  ],
+  "avg_exposure": 9.0,
+  "avg_outlook_pct": 7.0,
+  "direction": "Transform",
+  "narrative": "High AI exposure means significant task automation/augmentation is likely even where headcount holds steady \u2014 curriculum must evolve toward AI-augmented workflows.",
+  "impact_2yr": {
+   "score": 3.1,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 6.3,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 9.5,
+   "level": "Very High"
+  }
+ },
+ {
+  "name": "Nuclear Technology Instrumentation & Control Technician, 1YC",
+  "credential": "One-Year Certificate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "nuclear-technicians",
+    "title": "Nuclear technicians",
+    "exposure": 5.0,
+    "median_pay_annual": "104240",
+    "entry_education": "Associate's degree",
+    "outlook_pct": -8.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-500"
+   }
+  ],
+  "avg_exposure": 5.0,
+  "avg_outlook_pct": -8.0,
+  "direction": "Negative",
+  "narrative": "Occupation already projected to shrink, and AI automation compounds the decline \u2014 strong watch-list candidate.",
+  "impact_2yr": {
+   "score": 1.8,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 3.5,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 5.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Nuclear Technology Non-Licensed Nuclear Operator, 1YC",
+  "credential": "One-Year Certificate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "power-plant-operators-distributors-and-dispatchers",
+    "title": "Power plant operators, distributors, and dispatchers",
+    "exposure": 6,
+    "median_pay_annual": "103600",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": -10.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-4700"
+   }
+  ],
+  "avg_exposure": 6.0,
+  "avg_outlook_pct": -10.0,
+  "direction": "Negative",
+  "narrative": "Occupation already projected to shrink, and AI automation compounds the decline \u2014 strong watch-list candidate.",
+  "impact_2yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 6.3,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Nuclear Technology Radiation Protection Technician, 1YC",
+  "credential": "One-Year Certificate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "nuclear-technicians",
+    "title": "Nuclear technicians",
+    "exposure": 5.0,
+    "median_pay_annual": "104240",
+    "entry_education": "Associate's degree",
+    "outlook_pct": -8.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-500"
+   }
+  ],
+  "avg_exposure": 5.0,
+  "avg_outlook_pct": -8.0,
+  "direction": "Negative",
+  "narrative": "Occupation already projected to shrink, and AI automation compounds the decline \u2014 strong watch-list candidate.",
+  "impact_2yr": {
+   "score": 1.8,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 3.5,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 5.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Nursing Assistant, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "nursing-assistants",
+    "title": "Nursing assistants and orderlies",
+    "exposure": 2.0,
+    "median_pay_annual": "39430",
+    "entry_education": "See How to Become One",
+    "outlook_pct": 2.0,
+    "outlook_desc": "Slower than average",
+    "employment_change": "34400"
+   }
+  ],
+  "avg_exposure": 2.0,
+  "avg_outlook_pct": 2.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 0.7,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_10yr": {
+   "score": 2.1,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Paramedic, 1YC",
+  "credential": "One-Year Certificate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "emts-and-paramedics",
+    "title": "EMTs and paramedics",
+    "exposure": 3.0,
+    "median_pay_annual": "46350",
+    "entry_education": "Postsecondary nondegree award",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "14300"
+   }
+  ],
+  "avg_exposure": 3.0,
+  "avg_outlook_pct": 5.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 1.0,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 3.2,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Phlebotomy, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "phlebotomists",
+    "title": "Phlebotomists",
+    "exposure": 2.0,
+    "median_pay_annual": "43660",
+    "entry_education": "Postsecondary nondegree award",
+    "outlook_pct": 6.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "7900"
+   }
+  ],
+  "avg_exposure": 2.0,
+  "avg_outlook_pct": 6.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 0.7,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_10yr": {
+   "score": 2.1,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Precision Agriculture, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "agricultural-and-food-science-technicians",
+    "title": "Agricultural and food science technicians",
+    "exposure": 4.0,
+    "median_pay_annual": "48480",
+    "entry_education": "Associate's degree",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "1800"
+   }
+  ],
+  "avg_exposure": 4.0,
+  "avg_outlook_pct": 5.0,
+  "direction": "Mixed",
+  "narrative": "Moderate exposure and steady demand \u2014 gradual integration of AI tools into training is advisable but no urgency.",
+  "impact_2yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.8,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 4.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Project Management, 1YC",
+  "credential": "One-Year Certificate",
+  "department": "Business",
+  "occupations": [
+   {
+    "slug": "project-management-specialists",
+    "title": "Project management specialists",
+    "exposure": 7,
+    "median_pay_annual": "100750",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 6.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "58700"
+   }
+  ],
+  "avg_exposure": 7.0,
+  "avg_outlook_pct": 6.0,
+  "direction": "Transform",
+  "narrative": "High AI exposure means significant task automation/augmentation is likely even where headcount holds steady \u2014 curriculum must evolve toward AI-augmented workflows.",
+  "impact_2yr": {
+   "score": 2.4,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 4.9,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 7.4,
+   "level": "High"
+  }
+ },
+ {
+  "name": "Solid Modeling for Manufacturing, STC",
+  "credential": "Short-Term Certificate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "drafters",
+    "title": "Drafters",
+    "exposure": 9.0,
+    "median_pay_annual": "65380",
+    "entry_education": "Associate's degree",
+    "outlook_pct": 0.0,
+    "outlook_desc": "Little or no change",
+    "employment_change": "-600"
+   },
+   {
+    "slug": "industrial-designers",
+    "title": "Industrial designers",
+    "exposure": 8.0,
+    "median_pay_annual": "79450",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 3.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "1000"
+   }
+  ],
+  "avg_exposure": 8.5,
+  "avg_outlook_pct": 1.5,
+  "direction": "Transform",
+  "narrative": "High AI exposure means significant task automation/augmentation is likely even where headcount holds steady \u2014 curriculum must evolve toward AI-augmented workflows.",
+  "impact_2yr": {
+   "score": 3.0,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 5.9,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 8.9,
+   "level": "Very High"
+  }
+ },
+ {
+  "name": "Spanish Medical Interpreting, C",
+  "credential": "Certificate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "interpreters-and-translators",
+    "title": "Interpreters and translators",
+    "exposure": 9.0,
+    "median_pay_annual": "59440",
+    "entry_education": "Bachelor's degree",
+    "outlook_pct": 2.0,
+    "outlook_desc": "Slower than average",
+    "employment_change": "1300"
+   }
+  ],
+  "avg_exposure": 9.0,
+  "avg_outlook_pct": 2.0,
+  "direction": "Transform",
+  "narrative": "High AI exposure means significant task automation/augmentation is likely even where headcount holds steady \u2014 curriculum must evolve toward AI-augmented workflows.",
+  "impact_2yr": {
+   "score": 3.1,
+   "level": "Low"
+  },
+  "impact_5yr": {
+   "score": 6.3,
+   "level": "Moderate"
+  },
+  "impact_10yr": {
+   "score": 9.5,
+   "level": "Very High"
+  }
+ },
+ {
+  "name": "State Early Childhood Education Certificates (Initial, Administration, Family Child Care, General, Home Visitor, Infant Toddler, School Age, 1YC)",
+  "credential": "Certificate / 1YC / STC",
+  "department": "Education",
+  "occupations": [
+   {
+    "slug": "preschool-teachers",
+    "title": "Preschool teachers",
+    "exposure": 3,
+    "median_pay_annual": "37120",
+    "entry_education": "Associate's degree",
+    "outlook_pct": 4.0,
+    "outlook_desc": "As fast as average",
+    "employment_change": "22900"
+   },
+   {
+    "slug": "childcare-workers",
+    "title": "Childcare workers",
+    "exposure": 2.0,
+    "median_pay_annual": "32050",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": -3.0,
+    "outlook_desc": "Decline",
+    "employment_change": "-29200"
+   }
+  ],
+  "avg_exposure": 2.5,
+  "avg_outlook_pct": 0.5,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 0.9,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 1.8,
+   "level": "Minimal"
+  },
+  "impact_10yr": {
+   "score": 2.6,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Sterile Processing Technician, C",
+  "credential": "Certificate",
+  "department": "Health Sciences",
+  "occupations": [
+   {
+    "slug": "surgical-technologists",
+    "title": "Surgical assistants and technologists",
+    "exposure": 3,
+    "median_pay_annual": "62480",
+    "entry_education": "Postsecondary nondegree award",
+    "outlook_pct": 5.0,
+    "outlook_desc": "Faster than average",
+    "employment_change": "6500"
+   }
+  ],
+  "avg_exposure": 3.0,
+  "avg_outlook_pct": 5.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 1.0,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 2.1,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 3.2,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Substance Use Disorder Professional, 1YC",
+  "credential": "One-Year Certificate",
+  "department": "Social & Behavioral Sciences",
+  "occupations": [
+   {
+    "slug": "substance-abuse-behavioral-disorder-and-mental-health-counselors",
+    "title": "Substance abuse, behavioral disorder, and mental health counselors",
+    "exposure": 5,
+    "median_pay_annual": "59190",
+    "entry_education": "Master's degree",
+    "outlook_pct": 17.0,
+    "outlook_desc": "Much faster than average",
+    "employment_change": "81000"
+   }
+  ],
+  "avg_exposure": 5.0,
+  "avg_outlook_pct": 17.0,
+  "direction": "Positive",
+  "narrative": "Growing occupation with moderate AI exposure \u2014 solid program outlook, with incremental AI-tool integration into coursework recommended.",
+  "impact_2yr": {
+   "score": 1.8,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 3.5,
+   "level": "Low"
+  },
+  "impact_10yr": {
+   "score": 5.2,
+   "level": "Moderate"
+  }
+ },
+ {
+  "name": "Welding Technology, 1YC",
+  "credential": "One-Year Certificate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "welders-cutters-solderers-and-brazers",
+    "title": "Welders, cutters, solderers, and brazers",
+    "exposure": 2,
+    "median_pay_annual": "51000",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": 2.0,
+    "outlook_desc": "Slower than average",
+    "employment_change": "9900"
+   }
+  ],
+  "avg_exposure": 2.0,
+  "avg_outlook_pct": 2.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 0.7,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_10yr": {
+   "score": 2.1,
+   "level": "Low"
+  }
+ },
+ {
+  "name": "Welding Technology, C",
+  "credential": "Certificate",
+  "department": "Career & Technical Education",
+  "occupations": [
+   {
+    "slug": "welders-cutters-solderers-and-brazers",
+    "title": "Welders, cutters, solderers, and brazers",
+    "exposure": 2,
+    "median_pay_annual": "51000",
+    "entry_education": "High school diploma or equivalent",
+    "outlook_pct": 2.0,
+    "outlook_desc": "Slower than average",
+    "employment_change": "9900"
+   }
+  ],
+  "avg_exposure": 2.0,
+  "avg_outlook_pct": 2.0,
+  "direction": "Stable",
+  "narrative": "Low AI exposure occupation; physical/interpersonal/hands-on skills dominate, making this program relatively insulated from AI disruption.",
+  "impact_2yr": {
+   "score": 0.7,
+   "level": "Minimal"
+  },
+  "impact_5yr": {
+   "score": 1.4,
+   "level": "Minimal"
+  },
+  "impact_10yr": {
+   "score": 2.1,
+   "level": "Low"
+  }
+ }
+]</script>
+<script id="opportunities-data" type="application/json">[
+ {
+  "title": "AI Fluency / Applied AI Micro-Credential (Short-Term Certificate, embeddable in any program)",
+  "rationale": "Karpathy's data shows the average occupation across 342 BLS categories sits at 5.3/10 exposure, and nearly every CBC program (96 of 96 mapped) maps to occupations with exposure scores between 2 and 9. A short, stackable AI-fluency certificate (prompt engineering, AI tool literacy, data privacy/ethics, basic automation with no-code AI tools) could be embedded as a co-requisite or add-on across Business, Health Sciences, CTE, and Computer Science programs alike — addressing the 'Transform' category (25 programs) directly."
+ },
+ {
+  "title": "Health Informatics / Clinical Data & AI Documentation Technician (New 1-Year Certificate)",
+  "rationale": "Medical records/health information technicians (exposure 8) and medical assistants are being reshaped by AI scribing, coding, and prior-auth automation. A program training students to manage AI-assisted clinical documentation, EHR data quality, and AI-output verification would let CBC's Health Sciences pipeline (already its strongest department) move up-market as clinics adopt ambient AI scribes."
+ },
+ {
+  "title": "Energy Technology / Clean & Nuclear Energy Operations (Expand existing Nuclear Technology AAS)",
+  "rationale": "Despite a modeled negative near-term BLS outlook for legacy nuclear operator roles, regional demand (Hanford cleanup, potential SMR/advanced reactor projects in the Tri-Cities) and federal clean-energy investment suggest CBC should diversify its nuclear programs toward broader 'energy technology' (grid, battery storage, instrumentation & controls for SMRs) rather than narrowing — protecting enrollment if traditional nuclear-operator headcount declines."
+ },
+ {
+  "title": "Industrial Automation & Robotics Technician (New AAS/1YC, building on Precision Machining & Engineering Technology)",
+  "rationale": "Machinists/CNC and engineering technology programs show moderate exposure (4) with flat-to-slightly-declining outlook for manual machining specifically, but industrial automation, PLCs, and collaborative-robot maintenance are growth areas as regional ag-processing and manufacturing employers automate. Repositioning CNC/manual machining certificates toward automation/robotics maintenance would future-proof these CTE pathways."
+ },
+ {
+  "title": "Applied Data Analytics for Agriculture & Food Systems (New Certificate)",
+  "rationale": "Agriculture programs (Agribusiness, Agriculture Production, Crop & Soil, Precision Agriculture, Hydroponics) map to occupations with low-to-moderate exposure (3-4) but flat/declining BLS outlook. Precision-ag data analytics (sensor data, drone imagery, AI-driven yield optimization) is a growth niche that builds on CBC's existing agriculture strengths and the Columbia Basin's agricultural economy, while differentiating CBC regionally."
+ },
+ {
+  "title": "AI-Augmented Customer & Logistics Operations (Refresh Logistics/Business Admin certificates)",
+  "rationale": "Logisticians and material recording clerks (exposure 7) face significant AI/automation pressure in routing, inventory, and dispatch. Refreshing the Logistics Technician STC and Logistics & Supply Chain AAS-T to emphasize AI-driven warehouse management systems and exception-handling (the parts of the job AI can't yet do) keeps these credentials relevant as basic logistics tasks automate."
+ }
+]
+</script>
+<script>
+const PROGRAMS = JSON.parse(document.getElementById('programs-data').textContent);
+const OPPORTUNITIES = JSON.parse(document.getElementById('opportunities-data').textContent);
+
+// ---------- Stats ----------
+const statsRow = document.getElementById('statsRow');
+const dirCounts = {};
+PROGRAMS.forEach(p => dirCounts[p.direction] = (dirCounts[p.direction]||0)+1);
+const avgExp = (PROGRAMS.reduce((a,p)=>a+p.avg_exposure,0)/PROGRAMS.length).toFixed(1);
+const stats = [
+  {num: PROGRAMS.length, lbl: 'Total Programs'},
+  {num: avgExp, lbl: 'Avg AI Exposure (0-10)'},
+  {num: dirCounts['Negative']||0, lbl: 'Watch-List (Negative)'},
+  {num: dirCounts['Transform']||0, lbl: 'High-Transform Programs'},
+  {num: (dirCounts['Positive']||0), lbl: 'Growth-Positioned'},
+  {num: (dirCounts['Stable']||0), lbl: 'Low-Exposure / Stable'},
+];
+statsRow.innerHTML = stats.map(s=>`<div class="stat-card"><div class="num">${s.num}</div><div class="lbl">${s.lbl}</div></div>`).join('');
+
+// ---------- Charts ----------
+const dirOrder = ['Negative','Transform','Mixed','Positive','Stable'];
+const dirColors = {Negative:'#d94f4f',Transform:'#e08e1f',Positive:'#3f9c5e',Mixed:'#5b7fbf',Stable:'#7d8b9c'};
+
+function buildCharts(){
+  if(typeof Chart === 'undefined'){
+    document.querySelectorAll('.chart-card').forEach(c=>{
+      c.innerHTML += '<p style="font-size:0.78rem;color:var(--muted);">Charts require an internet connection (Chart.js from CDN). The table, search, and filters below work fully offline.</p>';
+    });
+    return;
+  }
+  try{
+    new Chart(document.getElementById('directionChart'), {
+      type:'doughnut',
+      data:{ labels: dirOrder, datasets:[{ data: dirOrder.map(d=>dirCounts[d]||0), backgroundColor: dirOrder.map(d=>dirColors[d]) }]},
+      options:{ plugins:{ legend:{ position:'bottom', labels:{ boxWidth:12, font:{size:10}}}}}
+    });
+
+    const deptMap = {};
+    PROGRAMS.forEach(p=>{ (deptMap[p.department] = deptMap[p.department]||[]).push(p.avg_exposure); });
+    const deptLabels = Object.keys(deptMap).sort();
+    const deptAvgs = deptLabels.map(d=> (deptMap[d].reduce((a,b)=>a+b,0)/deptMap[d].length));
+    new Chart(document.getElementById('deptChart'), {
+      type:'bar',
+      data:{ labels: deptLabels, datasets:[{ label:'Avg Exposure', data: deptAvgs, backgroundColor:'#0d2c4d' }]},
+      options:{ indexAxis:'y', scales:{ x:{ min:0, max:10 } }, plugins:{legend:{display:false}} }
+    });
+
+    const bins = [0,0,0,0,0]; // <2,2-4,4-6.5,6.5-8.5,>8.5
+    PROGRAMS.forEach(p=>{
+      const v = p.impact_10yr.score;
+      if(v<2) bins[0]++; else if(v<4) bins[1]++; else if(v<6.5) bins[2]++; else if(v<8.5) bins[3]++; else bins[4]++;
+    });
+    new Chart(document.getElementById('histChart'), {
+      type:'bar',
+      data:{ labels:['Minimal','Low','Moderate','High','Very High'], datasets:[{ label:'# Programs', data: bins, backgroundColor:['#9bd0a6','#7fc28b','#f2c14e','#ed8b4c','#d94f4f'] }]},
+      options:{ plugins:{legend:{display:false}} }
+    });
+  } catch(e){
+    console.error('Chart rendering failed:', e);
+  }
+}
+
+// ---------- Filters ----------
+const credFilter = document.getElementById('credFilter');
+const deptFilter = document.getElementById('deptFilter');
+const dirFilter = document.getElementById('dirFilter');
+const horizonSelect = document.getElementById('horizonSelect');
+const searchBox = document.getElementById('searchBox');
+const programSelect = document.getElementById('programSelect');
+
+[...new Set(PROGRAMS.map(p=>p.credential))].sort().forEach(c=>{
+  credFilter.innerHTML += `<option value="${c}">${c}</option>`;
+});
+[...new Set(PROGRAMS.map(p=>p.department))].sort().forEach(d=>{
+  deptFilter.innerHTML += `<option value="${d}">${d}</option>`;
+});
+dirOrder.forEach(d=> dirFilter.innerHTML += `<option value="${d}">${d}</option>`);
+
+[...PROGRAMS].sort((a,b)=>a.name.localeCompare(b.name)).forEach(p=>{
+  programSelect.innerHTML += `<option value="${p.name.replace(/"/g,'&quot;')}">${p.name} (${p.credential})</option>`;
+});
+
+let sortKey = 'impact_5yr';
+let sortDir = -1;
+
+function levelClass(lvl){ return lvl.replace(' ','-'); }
+
+function impactCellVal(p, key){
+  return p[key].score;
+}
+
+function render(){
+  const horizon = horizonSelect.value;
+  sortKey = sortKey.startsWith('impact_') ? `impact_${horizon}yr` : sortKey;
+
+  let rows = PROGRAMS.filter(p=>{
+    if(programSelect.value && p.name !== programSelect.value) return false;
+    if(credFilter.value && p.credential !== credFilter.value) return false;
+    if(deptFilter.value && p.department !== deptFilter.value) return false;
+    if(dirFilter.value && p.direction !== dirFilter.value) return false;
+    const q = searchBox.value.trim().toLowerCase();
+    if(q){
+      const hay = (p.name + ' ' + p.occupations.map(o=>o.title).join(' ')).toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  rows.sort((a,b)=>{
+    let av,bv;
+    if(sortKey.startsWith('impact_')){ av=impactCellVal(a,sortKey); bv=impactCellVal(b,sortKey); }
+    else { av=a[sortKey]; bv=b[sortKey]; }
+    if(typeof av === 'string') return sortDir * av.localeCompare(bv);
+    return sortDir * (av-bv);
+  });
+
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = '';
+  rows.forEach((p,idx)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${p.name}</td>
+      <td>${p.credential}</td>
+      <td>${p.department}</td>
+      <td>${p.avg_exposure.toFixed(1)}</td>
+      <td>${p.avg_outlook_pct > 0 ? '+' : ''}${p.avg_outlook_pct.toFixed(1)}%</td>
+      <td><span class="lvl ${levelClass(p.impact_2yr.level)}">${p.impact_2yr.level}</span></td>
+      <td><span class="lvl ${levelClass(p.impact_5yr.level)}">${p.impact_5yr.level}</span></td>
+      <td><span class="lvl ${levelClass(p.impact_10yr.level)}">${p.impact_10yr.level}</span></td>
+      <td><span class="pill ${p.direction}">${p.direction}</span></td>
+    `;
+    tr.addEventListener('click', ()=> toggleDetail(tr, p));
+    tbody.appendChild(tr);
+    if(programSelect.value && p.name === programSelect.value){
+      toggleDetail(tr, p);
+    }
+  });
+}
+
+function toggleDetail(tr, p){
+  const next = tr.nextElementSibling;
+  if(next && next.classList.contains('detail-row')){
+    next.remove();
+    return;
+  }
+  document.querySelectorAll('.detail-row').forEach(e=>e.remove());
+
+  const dr = document.createElement('tr');
+  dr.className = 'detail-row';
+  const occHtml = p.occupations.map(o=>`
+    <div class="occ">
+      <h4>${o.title}</h4>
+      <div class="meta">AI Exposure: <strong>${o.exposure}/10</strong></div>
+      <div class="meta">Median Pay: $${Number(o.median_pay_annual).toLocaleString()}</div>
+      <div class="meta">Entry Education: ${o.entry_education}</div>
+      <div class="meta">10-yr Outlook: ${o.outlook_desc} (${o.outlook_pct > 0 ? '+' : ''}${o.outlook_pct}%)</div>
+    </div>`).join('');
+  dr.innerHTML = `<td colspan="9">
+    <div class="detail-grid">
+      <div class="narrative">
+        <h4>AI Impact Rationale</h4>
+        <p>${p.narrative}</p>
+        <div class="impact-bars">
+          <div><strong>2-yr score:</strong> ${p.impact_2yr.score}/10 (${p.impact_2yr.level})</div>
+          <div><strong>5-yr score:</strong> ${p.impact_5yr.score}/10 (${p.impact_5yr.level})</div>
+          <div><strong>10-yr score:</strong> ${p.impact_10yr.score}/10 (${p.impact_10yr.level})</div>
+        </div>
+      </div>
+      ${occHtml}
+    </div>
+  </td>`;
+  tr.after(dr);
+}
+
+document.querySelectorAll('#programTable th').forEach(th=>{
+  th.addEventListener('click', ()=>{
+    const key = th.dataset.key;
+    if(sortKey === key || (sortKey.startsWith('impact_') && key.startsWith('impact_'))){
+      sortDir = -sortDir;
+    } else {
+      sortDir = key==='name'||key==='credential'||key==='department'||key==='direction' ? 1 : -1;
+    }
+    sortKey = key;
+    render();
+  });
+});
+
+[credFilter, deptFilter, dirFilter, horizonSelect, searchBox].forEach(el=>{
+  el.addEventListener('input', render);
+  el.addEventListener('change', render);
+});
+
+programSelect.addEventListener('change', ()=>{
+  if(programSelect.value){
+    credFilter.value = '';
+    deptFilter.value = '';
+    dirFilter.value = '';
+    searchBox.value = '';
+  }
+  render();
+});
+
+render();
+buildCharts();
+
+// ---------- Watchlist ----------
+const watchlist = document.getElementById('watchlist');
+const negPrograms = PROGRAMS.filter(p=>p.direction==='Negative')
+  .sort((a,b)=> a.avg_outlook_pct - b.avg_outlook_pct);
+watchlist.innerHTML = negPrograms.map(p=>`
+  <div class="watchlist-item">
+    <h4>${p.name} <span class="pill Negative" style="margin-left:6px;">${p.credential}</span></h4>
+    <div class="tags">AI Exposure: ${p.avg_exposure.toFixed(1)}/10 &middot; 10-yr Job Growth: ${p.avg_outlook_pct > 0 ? '+' : ''}${p.avg_outlook_pct.toFixed(1)}% &middot; Maps to: ${p.occupations.map(o=>o.title).join(', ')}</div>
+    <p>${p.narrative}</p>
+  </div>
+`).join('');
+
+// ---------- Opportunities ----------
+const opps = document.getElementById('opportunities');
+opps.innerHTML = OPPORTUNITIES.map(o=>`
+  <div class="opp-item">
+    <h4>${o.title}</h4>
+    <p>${o.rationale}</p>
+  </div>
+`).join('');
+</script>
+</body>
+</html>
